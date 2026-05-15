@@ -121,7 +121,7 @@ When running tests in parallel, proper isolation of shared resources is critical
 
 ### Database Isolation with Hooks
 
-For Rails applications with PostgreSQL, use hooks to create isolated databases for each worker:
+For Rails applications, use hooks to create isolated database resources for each worker:
 
 ```yml
 # .mutant.yml
@@ -129,7 +129,7 @@ hooks:
   - rails_hooks.rb
 ```
 
-See the [Hooks documentation](/docs/hooks.md) for a complete example of Rails database isolation.
+See the [Hooks documentation](/docs/hooks.md) for PostgreSQL and SQLite examples of Rails database isolation.
 
 ### Other Resources
 

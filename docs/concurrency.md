@@ -35,12 +35,12 @@ expect(MyModel.find_by_id(m.id).name).to eql(resource.name)
 An alternative is to try wrapping each test into an enclosing transaction.
 
 For production-grade database isolation, use [hooks](/docs/hooks.md) to create separate
-databases for each worker process. This approach works well with PostgreSQL and other
-databases that support parallel access.
+databases or database files for each worker process. PostgreSQL can create worker
+databases from the test database template. SQLite can use a prepared test database
+file as a template that is copied for each worker.
 
-Note that some databases, SQLite in particular, are not designed for
-concurrent access and will fail if used in this manner. If you are
-using SQLite, you should set the `--jobs` to 1.
+Do not share one SQLite database file across parallel workers. If you cannot create
+worker-specific database copies, set `--jobs` to 1.
 
 See Also
 --------

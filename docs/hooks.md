@@ -62,7 +62,7 @@ end
 
 ## Common Use Cases
 
-### Rails Application with Database Isolation
+### Rails Application with PostgreSQL Database Isolation
 
 One of the most common use cases is setting up separate database resources for each worker process to avoid conflicts during parallel execution. Here's a complete example for Rails applications using PostgreSQL:
 
@@ -143,6 +143,63 @@ This example:
 - Creates isolated PostgreSQL databases for each worker using the test database as a template
 - Ensures parallel workers don't conflict with each other's database operations
 - Note: This database isolation pattern also enables parallel test runs without mutation testing
+
+### Rails Application with SQLite Database Isolation
+
+SQLite database files should not be shared by parallel workers. For Rails applications using SQLite, prepare the test database once, then copy that file for each worker process:
+
+```ruby
+# config/rails_sqlite_hooks.rb
+require 'fileutils'
+
+project_root = File.expand_path('..', __dir__)
+template_database = File.join(project_root, 'storage/test.sqlite3')
+worker_database_dir = File.join(project_root, 'tmp/mutant')
+
+disconnect_database = lambda do
+  next unless defined?(ActiveRecord::Base)
+  next unless ActiveRecord::Base.connected?
+
+  ActiveRecord::Base.connection_pool.disconnect!
+end
+
+isolate_database = lambda do |index:|
+  disconnect_database.call
+
+  unless File.file?(template_database)
+    raise "Missing #{template_database}; run bin/rails db:test:prepare before mutant"
+  end
+
+  FileUtils.mkdir_p(worker_database_dir)
+
+  database = File.join(worker_database_dir, "worker-#{index}-#{Process.pid}.sqlite3")
+  FileUtils.cp(template_database, database)
+
+  ENV['DATABASE_URL'] = "sqlite3:#{database}"
+  ActiveRecord::Base.establish_connection(adapter: 'sqlite3', database: database)
+end
+
+hooks.register(:setup_integration_post) do
+  disconnect_database.call
+end
+
+hooks.register(:test_worker_process_start) do |index:|
+  isolate_database.call(index: index)
+end
+
+hooks.register(:mutation_worker_process_start) do |index:|
+  isolate_database.call(index: index)
+end
+```
+
+This example:
+- Assumes the test database was prepared before Mutant starts, for example via `bin/rails db:test:prepare`
+- Disconnects the parent process from the template database after integration setup
+- Copies the prepared SQLite database file for each worker process
+- Reconnects Active Record to the worker-specific copy
+- Keeps SQLite writes isolated while still allowing parallel Mutant jobs
+
+This pattern assumes a single primary Active Record database. Applications with multiple SQLite databases need to copy and reconnect each database separately.
 
 ### Mutation Instrumentation
 
